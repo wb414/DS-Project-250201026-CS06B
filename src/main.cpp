@@ -1,6 +1,7 @@
 #include <iostream>
 #include <cassert>
 #include "contact.h"
+#include "dataset_loader.h"
 
 using namespace std;
 
@@ -22,6 +23,50 @@ int main()
     assert(!sameKey(a, e));
 
     cout << "All contact and overlap tests passed.\n";
+
+    // Test small sample dataset
+    Contact sample[5];
+
+    if (!loadDataset("data/sample.csv", sample, 5))
+    {
+        cerr << "Sample loading failed.\n";
+        return 1;
+    }
+
+    assert(sample[0].id == 1 && sample[4].id == 5);
+    assert(overlaps(sample[0], sample[1]));
+
+    cout << "5 sample records loaded successfully.\n";
+
+    // Test large dataset
+    const int n = 100000;
+
+    Contact* records = new Contact[n];
+
+    if (!loadDataset("data/contact_windows.csv", records, n))
+    {
+        cerr << "Large dataset loading failed.\n";
+
+        delete[] records;
+
+        return 1;
+    }
+
+    // Verify sequential request IDs
+    for (int i = 0; i < n; i++)
+    {
+        assert(records[i].id == i + 1);
+    }
+
+    cout << n << " contact records loaded successfully.\n";
+
+    cout << "First request ID: "
+         << records[0].id << '\n';
+
+    cout << "Last request ID: "
+         << records[n - 1].id << '\n';
+
+    delete[] records;
 
     return 0;
 }
