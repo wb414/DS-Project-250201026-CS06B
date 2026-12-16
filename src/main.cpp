@@ -2,6 +2,7 @@
 #include <cassert>
 #include "contact.h"
 #include "dataset_loader.h"
+#include "linked_list.h"
 
 using namespace std;
 
@@ -67,6 +68,40 @@ int main()
          << records[n - 1].id << '\n';
 
     delete[] records;
+
+    // Singly linked list correctness tests
+
+LinkedList list;
+
+assert(!list.conflict(b));
+
+assert(list.insert(a));
+assert(list.insert(c));
+assert(list.insert(e));
+
+assert(!list.insert(a));
+assert(!list.insert(d));
+
+assert(list.search(a));
+assert(list.search(e));
+assert(!list.search(b));
+
+assert(list.conflict(b));
+
+Contact freeSlot{6, 106, 660, 690};
+
+assert(!list.conflict(freeSlot));
+
+assert(list.cancel(c));
+assert(!list.search(c));
+
+assert(list.cancel(e));
+assert(list.cancel(a));
+
+assert(!list.cancel(a));
+assert(!list.conflict(b));
+
+cout << "All linked list tests passed.\n";
 
     return 0;
 }
