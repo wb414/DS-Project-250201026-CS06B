@@ -44,6 +44,43 @@ public:
 
         return true;
     }
+    // Load a verified dataset containing unique keys
+bool bulkLoad(const Contact* records, int n)
+{
+    if (head != nullptr || records == nullptr || n <= 0)
+        return false;
+
+    // Validate all records before inserting
+    for (int i = 0; i < n; i++)
+    {
+        if (!valid(records[i]))
+            return false;
+    }
+
+    // Insert records directly at the head
+    for (int i = 0; i < n; i++)
+    {
+        head = new Node{records[i], head};
+    }
+
+    return true;
+}
+
+// Count the total number of nodes
+int size() const
+{
+    int count = 0;
+
+    Node* temp = head;
+
+    while (temp != nullptr)
+    {
+        count++;
+        temp = temp->next;
+    }
+
+    return count;
+}
 
     bool conflict(const Contact& q) const
     {

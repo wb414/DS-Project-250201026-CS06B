@@ -67,6 +67,34 @@ int main()
     cout << "Last request ID: "
          << records[n - 1].id << '\n';
 
+         // Large-scale linked list testing
+{
+    LinkedList largeList;
+
+    if (!largeList.bulkLoad(records, n))
+    {
+        cerr << "Linked list bulk loading failed.\n";
+        delete[] records;
+        return 1;
+    }
+
+    assert(largeList.size() == n);
+
+    assert(largeList.search(records[0]));
+    assert(largeList.search(records[n - 1]));
+
+    assert(largeList.conflict(records[0]));
+
+    Contact emptyWindow{100001, 501, 3000000, 3000030};
+
+    assert(!largeList.conflict(emptyWindow));
+
+    cout << "Linked list contains "
+         << largeList.size()
+         << " records.\n";
+
+    cout << "Large-scale linked list tests passed.\n";
+}
     delete[] records;
 
     // Singly linked list correctness tests
@@ -105,3 +133,4 @@ cout << "All linked list tests passed.\n";
 
     return 0;
 }
+ 
