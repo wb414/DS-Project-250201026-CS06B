@@ -2,6 +2,7 @@
 #include <cassert>
 #include "contact.h"
 #include "dataset_loader.h"
+#include "linked_list.h"
 
 using namespace std;
 
@@ -66,7 +67,70 @@ int main()
     cout << "Last request ID: "
          << records[n - 1].id << '\n';
 
+         // Large-scale linked list testing
+{
+    LinkedList largeList;
+
+    if (!largeList.bulkLoad(records, n))
+    {
+        cerr << "Linked list bulk loading failed.\n";
+        delete[] records;
+        return 1;
+    }
+
+    assert(largeList.size() == n);
+
+    assert(largeList.search(records[0]));
+    assert(largeList.search(records[n - 1]));
+
+    assert(largeList.conflict(records[0]));
+
+    Contact emptyWindow{100001, 501, 3000000, 3000030};
+
+    assert(!largeList.conflict(emptyWindow));
+
+    cout << "Linked list contains "
+         << largeList.size()
+         << " records.\n";
+
+    cout << "Large-scale linked list tests passed.\n";
+}
     delete[] records;
+
+    // Singly linked list correctness tests
+
+LinkedList list;
+
+assert(!list.conflict(b));
+
+assert(list.insert(a));
+assert(list.insert(c));
+assert(list.insert(e));
+
+assert(!list.insert(a));
+assert(!list.insert(d));
+
+assert(list.search(a));
+assert(list.search(e));
+assert(!list.search(b));
+
+assert(list.conflict(b));
+
+Contact freeSlot{6, 106, 660, 690};
+
+assert(!list.conflict(freeSlot));
+
+assert(list.cancel(c));
+assert(!list.search(c));
+
+assert(list.cancel(e));
+assert(list.cancel(a));
+
+assert(!list.cancel(a));
+assert(!list.conflict(b));
+
+cout << "All linked list tests passed.\n";
 
     return 0;
 }
+ 
