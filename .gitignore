@@ -66,3 +66,20 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+#OrbitSlot generated files
+*.exe
+*.obj
+*.o
+
+# Generated datasets
+data/*.csv
+!data/sample.csv
+
+#Visual Studio files
+.vs/
+Debug/
+Release/
+
+#Temporary files
+*.tmp
