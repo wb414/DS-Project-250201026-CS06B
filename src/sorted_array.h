@@ -176,6 +176,79 @@ public:
         return count;
     }
 
+    private:
+    // Sort entries[first ... last-1]. The index 'last' is excluded.
+    void mergeSort(Entry* temp, int first, int last)
+    {
+        if (last - first <= 1)
+            return;
+
+        int mid = first + (last - first) / 2;
+        mergeSort(temp, first, mid);
+        mergeSort(temp, mid, last);
+
+        // Both halves are sorted. Compare their next unused entries.
+        int left = first;
+        int right = mid;
+        int out = first;
+
+        while (left < mid && right < last)
+        {
+            if (lessKey(entries[right].data, entries[left].data))
+                temp[out++] = entries[right++];
+            else
+                temp[out++] = entries[left++];
+        }
+
+        // One half may still have entries left.
+        while (left < mid)
+            temp[out++] = entries[left++];
+        while (right < last)
+            temp[out++] = entries[right++];
+
+        for (int i = first; i < last; i++)
+            entries[i] = temp[i];
+    }
+
+public:
+    // Load an empty array. The caller's original records stay in CSV order.
+    bool bulkLoad(const Contact* records, int n)
+    {
+        if (count != 0 || records == nullptr || n <= 0)
+            return false;
+
+        for (int i = 0; i < n; i++)
+            if (!valid(records[i]))
+                return false;
+
+        // The full batch size is known, so allocate enough space in one go.
+        if (n > capacity)
+        {
+            Entry* larger = new Entry[n];
+            delete[] entries;
+            entries = larger;
+            capacity = n;
+        }
+
+        for (int i = 0; i < n; i++)
+            entries[i] = Entry{records[i], records[i].end};
+
+        // Reuse one temporary array for every recursive call.
+        Entry* temp = new Entry[n];
+        mergeSort(temp, 0, n);
+        delete[] temp;
+
+        // Equal (start, id) keys are now neighbours.
+        // count stays zero if the batch is rejected.
+        for (int i = 1; i < n; i++)
+            if (sameKey(entries[i - 1].data, entries[i].data))
+                return false;
+
+        count = n;
+        updatePrefix(0);
+        return true;
+    }
+
     ~SortedArray()
     {
         delete[] entries;
