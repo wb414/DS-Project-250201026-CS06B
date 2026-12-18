@@ -3,6 +3,7 @@
 #include "contact.h"
 #include "dataset_loader.h"
 #include "linked_list.h"
+#include"sorted_array.h"
 
 using namespace std;
 
@@ -131,6 +132,62 @@ assert(!list.conflict(b));
 
 cout << "All linked list tests passed.\n";
 
+// Sorted dynamic array correctness tests
+{
+    SortedArray arr;
+
+    assert(!arr.conflict(b));
+
+    assert(arr.insert(c));
+    assert(arr.insert(e));
+    assert(arr.insert(a));
+
+    assert(!arr.insert(a));
+    assert(!arr.insert(d));
+
+    assert(arr.search(a));
+    assert(arr.search(e));
+    assert(!arr.search(b));
+
+    assert(arr.conflict(b));
+
+    Contact freeSlot{6, 106, 660, 690};
+
+    assert(!arr.conflict(freeSlot));
+
+    // Test capacity expansion and nested intervals
+
+    Contact longSlot{7, 107, 500, 800};
+    Contact shortSlot{8, 108, 700, 710};
+    Contact query{9, 109, 750, 760};
+
+    assert(arr.insert(longSlot));
+    assert(arr.insert(shortSlot));
+
+    assert(arr.size() == 5);
+
+    assert(arr.conflict(query));
+
+    // Test prefix maximum recalculation
+
+    assert(arr.cancel(longSlot));
+
+    assert(!arr.conflict(query));
+
+    assert(arr.cancel(shortSlot));
+    assert(arr.cancel(c));
+
+    assert(!arr.search(c));
+
+    assert(arr.cancel(e));
+    assert(arr.cancel(a));
+
+    assert(!arr.cancel(a));
+
+    assert(!arr.conflict(b));
+    assert(arr.size() == 0);
+
+    cout << "All sorted array tests passed.\n";
+}
     return 0;
 }
- 
