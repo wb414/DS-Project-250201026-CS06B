@@ -4,6 +4,7 @@
 #include <limits>
 #include <memory>
 #include <new>
+#include <cstdlib>
 #include "contact.h"
 #include "dataset_loader.h"
 #include "linked_list.h"
@@ -204,11 +205,25 @@ int main()
         cout << "\nSELECT DATA STRUCTURE\n";
         for (int i = 0; i < 3; i++)
             cout << i + 1 << ". " << names[i] << '\n';
+        cout << "4. Run comparative benchmark (all structures)\n";
         cout << "0. Exit\n";
 
         int structure;
-        if (!readInt("Choice: ", structure, 0, 3) || structure == 0)
+        if (!readInt("Choice: ", structure, 0, 4) || structure == 0)
             break;
+
+        if (structure == 4)
+        {
+            cout << "Launching separate benchmark process...\n" << flush;
+#ifdef _WIN32
+            int status = system(".\\orbit_benchmark.exe");
+#else
+            int status = system("./orbit_benchmark.exe");
+#endif
+            if (status != 0)
+                cerr << "Benchmark failed. Compile orbit_benchmark.exe and check the dataset.\n";
+            continue;
+        }
 
         cout << "\nSELECT DATASET\n"
              << "1. Sample (5 records)\n"
