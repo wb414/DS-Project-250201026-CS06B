@@ -1,41 +1,264 @@
-# OrbitSlot
+# OrbitSlot — Ground-Station Contact Window Conflict Detection Engine
 
-## Ground-Station Contact Window Conflict Detection Engine
+**Data Structures (209111) | Fall 2026 | Institute of Space Technology, Islamabad**
 
-### Project Overview
+| Student | Registration number | Section | Instructor |
+|---|---|---|---|
+| Wajiha Batool | 250201026 | CS06B | Hashim Ayub |
 
-OrbitSlot is a Data Structures semester project designed
-to detect overlapping satellite communication windows
-and compare the performance of three custom data structures.
+OrbitSlot compares three custom C++ data structures for storing satellite contact-window requests and detecting time conflicts at a shared ground-station antenna. Each implementation processes the same dataset and the same operations, so the project studies the practical relationship between data structure design, theoretical complexity, execution time and memory use.
 
-### Data Structures
+## 1. Problem formulation
 
-1. Singly Linked List
-2. Sorted Dynamic Array with Prefix Maximum Index
-3. AVL-Based Interval Tree
+Satellites communicate with a ground station during limited contact windows. When two satellites request the same antenna during overlapping time intervals, their requests conflict. A system that repeatedly scans a growing collection of requests may become inefficient as the number of records increases.
 
-### Dataset
+OrbitSlot answers four questions:
 
-100,000 synthetically generated satellite contact-window
-records.
+- **Insert:** can a valid contact request be stored without duplicating its key?
+- **Search:** does a request with a given start minute and request ID exist?
+- **Conflict:** does any stored contact window overlap a proposed interval?
+- **Cancel:** can a request identified by its key be removed?
 
-Testing sizes: 10,000, 25,000, 50,000 and 100,000 records.
+The project models a single shared antenna. It detects the existence of a conflict, rather than calculating an orbital trajectory, assigning priorities, optimizing a complete schedule or listing every overlapping request. Overlapping submitted requests are deliberately retained; the interactive interface warns about overlaps on insertion. All interactive changes are in memory and do not modify the input CSV.
 
-### Main Operations
+### Data model and interval rules
 
-- Contact window insertion
-- Exact record search
-- Conflict detection
-- Request cancellation
-- Performance benchmarking
+Each record has four integer fields:
 
-### Development Environment
+| Field | Description |
+|---|---|
+| `id` | Positive request identifier |
+| `satelliteId` | Positive satellite identifier |
+| `start` | Non-negative start minute relative to a common epoch |
+| `end` | End minute, strictly greater than start |
 
-- Language: C++14
-- IDE: Visual Studio Code
-- Compiler: MinGW GCC
-- Version Control: Git and GitHub
+Records are identified by the composite key `(start, id)`, so equal start times with different request IDs are supported. Satellite ID is descriptive metadata rather than part of the search key.
 
-### Development Status
+Intervals use the half-open convention `[start, end)`. Two valid intervals A and B overlap exactly when:
 
-Under development.
+```cpp
+A.start < B.end && B.start < A.end
+```
+
+For example, `[600, 630)` overlaps `[615, 645)`, but does not overlap `[630, 660)` because touching endpoints do not occupy the antenna simultaneously.
+
+## 2. Data structures compared
+
+All core structures, pointer manipulation, binary searches, merge sort, AVL rotations and interval metadata maintenance are implemented from scratch. Standard C++ utilities are used for input/output, randomness, timing and temporary-buffer ownership.
+
+| Structure | Representation | Conflict detection |
+|---|---|---|
+| **Singly linked list** | Dynamically allocated nodes containing a contact and a next pointer | Sequential scan, stopping at the first overlap |
+| **Sorted dynamic array** | Contiguous dynamically resized entries ordered by `(start, id)`, each with a prefix maximum end time | Binary search for the last eligible start, then a prefix maximum comparison |
+| **AVL-based interval tree** | Balanced binary search tree ordered by `(start, id)`, each node storing height and subtree maximum end | Prune subtrees using the maximum end time and follow one search path |
+
+The same public operations (`bulkLoad`, `insert`, `search`, `conflict`, `cancel`, `size`) allow the CLI and benchmark harness to use each structure consistently.
+
+### Complexity summary
+
+Let N be the number of stored records. The following bounds are for valid operations on nonempty structures; best-case early exits can be constant time.
+
+| Operation | Linked list (worst) | Sorted array (worst) | AVL interval tree (worst) |
+|---|---:|---:|---:|
+| Initial bulk load | O(N) | O(N log N) | O(N log N) |
+| Exact search | O(N) | O(log N) | O(log N) |
+| Conflict existence | O(N) | O(log N) | O(log N) |
+| Insert | O(N) | O(N) | O(log N) |
+| Cancel | O(N) | O(N) | O(log N) |
+| Size | O(N) | O(1) | O(1) |
+| Stored structure space | O(N) | O(N) | O(N) |
+
+The list's fast bulk load assumes trusted unique keys, checked by the caller for the generated dataset. For ordinary insertion, duplicate checking takes a linear scan. The sorted array's initial merge sort uses O(N) temporary storage, and resizing can temporarily allocate both old and new buffers. The tree maintains O(log N) recursion depth for updates, because AVL balancing bounds its height. Array and tree query acceleration is obtained by maintaining extra interval metadata during updates.
+
+## 3. Dataset
+
+The primary dataset consists of **100,000 synthetic contact requests**, generated by [data_scripts/generate.cpp](data_scripts/generate.cpp) with the Mersenne Twister engine seeded with 42.
+
+- Request IDs: 1 to 100,000.
+- Satellite IDs: 1 to 500.
+- Start minutes: 0 to 2,627,999, representing approximately five years of simulated start times.
+- Contact duration: 5 to 60 minutes.
+- Format: CSV with header `id,satelliteId,start,end`.
+- Benchmark scales: the first 10,000, 25,000, 50,000 and 100,000 records of the same file.
+- A five-record [sample dataset](data/sample.csv) is available for manual testing.
+
+The generator simulates request windows rather than real satellite ephemerides or actual station reservations. The random engine uses a fixed seed to make generation repeatable in the same standard-library environment. Because integer-distribution implementations may vary between compiler libraries, preserve the original benchmark input when reproducing the exact dataset fingerprints.
+
+## 4. Repository structure
+
+```text
+DS-Project-250201026-CS06B/
+├── src/
+│   ├── contact.h             # Shared record and interval rules
+│   ├── dataset_loader.h      # CSV parsing and validation
+│   ├── linked_list.h          # Baseline structure
+│   ├── sorted_array.h         # Prefix-indexed dynamic array
+│   ├── interval_tree.h        # Augmented AVL tree
+│   ├── main.cpp               # Foundational correctness tests
+│   └── cli.cpp                # Interactive interface
+├── data/
+│   ├── sample.csv             # Small demonstration dataset
+│   └── contact_windows.csv    # Full generated dataset
+├── data_scripts/
+│   └── generate.cpp
+├── tests/
+│   ├── test_sorted_array.cpp
+│   └── test_interval_tree.cpp
+├── benchmarks/
+│   ├── benchmark.cpp          # Automated comparative experiment
+│   ├── results_1797706684297.csv
+│   ├── results_1797706684297_summary.csv
+│   ├── analysis.md
+│   ├── plot_results.py
+│   └── plots/                 # PNG and PDF comparison graphs
+├── report/                    # Technical report
+├── .gitignore
+└── README.md
+```
+
+## 5. Build and run
+
+### Requirements
+
+- C++14-compatible GCC/MinGW compiler (`g++`) available in PATH.
+- Windows PowerShell or VS Code terminal. Windows process memory measurement links the PSAPI library.
+- Optional: Python 3 and matplotlib for regenerating the graphs. Neither is required to build or run the C++ program.
+
+Run all commands from the repository root.
+
+### Prepare the dataset
+
+The program reads `data/contact_windows.csv`. If the original file is available, keep it unchanged. If it is missing, generate it:
+
+```powershell
+g++ -std=c++14 -O2 -Wall -Wextra data_scripts/generate.cpp -o generator.exe
+.\generator.exe
+```
+
+The generator writes 100,000 rows to `data/contact_windows.csv` and overwrites that file if it already exists.
+
+### Compile the interactive program and benchmark
+
+```powershell
+g++ -std=c++14 -O2 -Wall -Wextra src/cli.cpp -o orbit_cli.exe
+g++ -std=c++14 -O2 -Wall -Wextra benchmarks/benchmark.cpp -o orbit_benchmark.exe -lpsapi
+```
+
+These are separate executable targets because each source contains its own `main()` function.
+
+### Run the interactive program
+
+```powershell
+.\orbit_cli.exe
+```
+
+Choose a data structure (1–3), then a dataset size, including the five-record sample or an empty session. Within the session, insert, find, check conflicts, cancel or view the record count. Option 0 returns to the main menu.
+
+For a quick demonstration, select **3** (AVL interval tree), then **6** (empty structure). Use option **1** to insert request ID 1, satellite ID 101, start 600, end 630. Use option **3** to check `[615, 620)` (conflict) and `[630, 660)` (no conflict). Use option **4** with request ID 1 and start minute 600 to cancel the original request, then repeat the first conflict query to confirm it is clear.
+
+### Run the automated benchmark
+
+Select main menu option **4**, or run:
+
+```powershell
+.\orbit_benchmark.exe
+```
+
+A successful run creates a new timestamped pair of raw and summary CSVs inside `benchmarks/` and prints confirmation that all 36 trials passed. Existing CSVs are not overwritten. Keep the original raw results intact; resaving CSVs in a spreadsheet can round the 64-bit fingerprint values.
+
+### Run correctness tests
+
+```powershell
+g++ -std=c++14 -Wall -Wextra src/main.cpp -o orbit.exe
+.\orbit.exe
+
+g++ -std=c++14 -O2 -Wall -Wextra tests/test_sorted_array.cpp -o array_test.exe
+.\array_test.exe
+
+g++ -std=c++14 -O2 -Wall -Wextra tests/test_interval_tree.cpp -o interval_test.exe
+.\interval_test.exe
+```
+
+The tests check interval semantics, duplicate keys, searches, cancellation, all four AVL rotation cases, tree invariants, deletion and rebalancing, and correctness across increasing dataset sizes. The benchmark also compares each operation with an independently prepared reference result.
+
+## 6. Experimental methodology
+
+The benchmark executes 10,000 interleaved operations per trial with a fixed workload seed (20261219):
+
+| Operation | Count | Proportion |
+|---|---:|---:|
+| Exact search | 2,500 | 25% |
+| Interval conflict | 3,500 | 35% |
+| Insert | 2,000 | 20% |
+| Cancel | 2,000 | 20% |
+
+The three structures receive the same input and workload trace within each dataset size. Searches include hits and misses; conflict checks include known overlaps, known non-overlaps and randomized queries. Each combination is evaluated in three fresh worker processes, giving **4 × 3 × 3 = 36 trials and 360,000 checked operation results**. Dataset and workload fingerprints match within each size, and the active population returns to N at the end of each trial.
+
+Bulk-load duration is measured separately. Mixed wall time is measured using `std::chrono::steady_clock` and includes the overhead of operation instrumentation and correctness checks, but excludes dataset loading, trace preparation and CSV export. Peak resident process RAM uses the Windows `GetProcessMemoryInfo` API and reports decimal megabytes (1 MB = 1,000,000 bytes), including input arrays, workload data, runtime and temporary allocations as well as the data structure itself. Median values from the three repetitions summarize each metric.
+
+## 7. Verified benchmark results
+
+Final benchmark run: **19 December 2026**, on the student's Windows laptop. All 36 trials passed and the full integer fingerprints were retained.
+
+### Mixed workload execution time (ms)
+
+| Initial records | Linked list | Sorted array | AVL interval tree |
+|---:|---:|---:|---:|
+| 10,000 | 298.390 | 78.216 | **5.479** |
+| 25,000 | 772.906 | 203.959 | **5.000** |
+| 50,000 | 1,271.534 | 450.293 | **5.517** |
+| 100,000 | 2,927.275 | 1,431.528 | **7.527** |
+
+![Median mixed-workload time, with min–max trial ranges and logarithmic time axis](benchmarks/plots/01_mixed_execution_time.png)
+
+### Peak process RAM (MB)
+
+| Initial records | Linked list | Sorted array | AVL interval tree |
+|---:|---:|---:|---:|
+| 10,000 | **6.820** | 6.959 | 6.967 |
+| 25,000 | **7.594** | 8.270 | 7.823 |
+| 50,000 | **8.774** | 9.187 | 9.228 |
+| 100,000 | **11.174** | 12.063 | 12.001 |
+
+![Median peak resident process RAM across four dataset sizes](benchmarks/plots/02_peak_ram.png)
+
+### Comparative verdict
+
+- **Best for the tested mixed workload:** AVL interval tree. At 100,000 records, median mixed execution was approximately **388.9 times faster than the linked list and 190.2 times faster than the sorted array**. Balancing and subtree maximum-end metadata avoid linear scans and array shifts.
+- **Intermediate:** sorted dynamic array. Binary search and prefix maxima support efficient exact and overlap-existence queries, but dynamic updates require shifts and prefix repair.
+- **Slowest for the tested mixed workload:** linked list. Duplicate checks and key/interval scans require traversing nodes. Its advantages are simpler implementation, the lowest median bulk-load time and the lowest measured peak process RAM for all tested sizes.
+
+No mixed-runtime or bulk-load ranking crossover was observed across the measured dataset sizes. Array and tree RAM rankings do change at adjacent tested sizes, but their differences are small. Exact crossover thresholds beyond the observed points should not be claimed. The tree's initial construction is slower, so its benefit is strongest when many subsequent operations are required.
+
+Some individual timing measurements are zero or very close due to clock resolution. This is not instantaneous execution, and comparisons of very small individual-operation times are tentative. The overall mixed-workload ranking is separated across all three repetitions at all tested sizes.
+
+### Reproduce and inspect
+
+- [Raw results (36 trials)](benchmarks/results_1797706684297.csv)
+- [Median summary (12 combinations)](benchmarks/results_1797706684297_summary.csv)
+- [Detailed analysis](benchmarks/analysis.md)
+- [Bulk-load time figure](benchmarks/plots/03_build_time.png)
+- [Per-operation timing figure at 100,000 records](benchmarks/plots/04_operation_timings_100k.png)
+
+Optional plot regeneration:
+
+```powershell
+python -m pip install matplotlib
+python benchmarks/plot_results.py benchmarks/results_1797706684297_summary.csv
+```
+
+## 8. Scope, references and declaration
+
+The project uses a synthetic dataset and a single-antenna conflict model. It does not claim to represent actual satellite visibility or generate an optimized allocation schedule. The measured performance ratios apply to the tested hardware, compiler, dataset and workload rather than every possible input.
+
+The individual project was developed incrementally using Git feature branches, pull requests and meaningful commits. AI assistance was taken for concepts understanding and technical queries.No external contact-window dataset was used.
+
+References and tools:
+
+- Course project guidelines, 209111 — Data Structures, Institute of Space Technology, Fall 2026.
+- C++ standard library (`<chrono>`, `<random>` and file/stream utilities).
+- [Microsoft Windows process memory API documentation](https://learn.microsoft.com/en-us/windows/win32/api/psapi/nf-psapi-getprocessmemoryinfo) and [process memory counters](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters).
+- Matplotlib for empirical plotting.
+- Git and GitHub for version control.
+
+**Repository:** [DS-Project-250201026-CS06B](https://github.com/wb414/DS-Project-250201026-CS06B)
